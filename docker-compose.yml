@@ -1,0 +1,89 @@
+# Local stack. For development you can also run only the data services:
+#   docker compose up -d postgres redis
+# and start the apps with `npm run dev:*` (SANDBOX_DRIVER=local).
+name: appforge
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: appforge
+      POSTGRES_PASSWORD: appforge
+      POSTGRES_DB: appforge
+    ports: ["5432:5432"]
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U appforge"]
+      interval: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    ports: ["6379:6379"]
+
+  # npm registry proxy: the ONLY egress sandboxes get (their network is internal).
+  npm-proxy:
+    image: verdaccio/verdaccio:6
+    networks: [default, sandbox]
+
+  api:
+    build: { context: ., dockerfile: apps/api/Dockerfile }
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://appforge:appforge@postgres:5432/appforge
+      REDIS_URL: redis://redis:6379
+      SANDBOX_DRIVER: docker
+      SANDBOX_NETWORK: appforge_sandbox
+      NPM_REGISTRY_PROXY: http://npm-proxy:4873
+    ports: ["4000:4000"]
+    volumes:
+      - workspaces:/data/workspaces
+      - /var/run/docker.sock:/var/run/docker.sock
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_started }
+    networks: [default, sandbox]
+
+  worker:
+    build: { context: ., dockerfile: apps/api/Dockerfile }
+    command: ["node", "dist/worker.js"]
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://appforge:appforge@postgres:5432/appforge
+      REDIS_URL: redis://redis:6379
+      SANDBOX_DRIVER: docker
+      SANDBOX_NETWORK: appforge_sandbox
+      NPM_REGISTRY_PROXY: http://npm-proxy:4873
+    volumes:
+      - workspaces:/data/workspaces
+      - /var/run/docker.sock:/var/run/docker.sock
+    depends_on: [api]
+    networks: [default, sandbox]
+
+  preview-gateway:
+    build: { context: ., dockerfile: apps/preview-gateway/Dockerfile }
+    environment:
+      REDIS_URL: redis://redis:6379
+      API_INTERNAL_URL: http://api:4000
+      INTERNAL_TOKEN: ${INTERNAL_TOKEN:-dev-internal-token}
+      PREVIEW_DOMAIN: ${PREVIEW_DOMAIN:-preview.localhost:8080}
+    ports: ["8080:8080"]
+    networks: [default, sandbox]
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: http://localhost:4000
+    ports: ["3000:3000"]
+
+networks:
+  default: {}
+  sandbox:
+    name: appforge_sandbox
+    internal: true
+
+volumes:
+  pgdata: {}
+  workspaces: {}

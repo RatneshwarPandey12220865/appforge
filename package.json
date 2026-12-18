@@ -1,0 +1,24 @@
+{
+  "name": "appforge",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Prompt-to-app builder: an AI agent writes, runs and self-repairs React apps inside isolated sandboxes with live previews.",
+  "workspaces": [
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev --workspaces --if-present",
+    "dev:api": "npm run dev -w @appforge/api",
+    "dev:worker": "npm run worker -w @appforge/api",
+    "dev:web": "npm run dev -w @appforge/web",
+    "dev:gateway": "npm run dev -w @appforge/preview-gateway",
+    "build": "npm run build --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "db:generate": "npm run db:generate -w @appforge/api",
+    "db:migrate": "npm run db:migrate -w @appforge/api"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

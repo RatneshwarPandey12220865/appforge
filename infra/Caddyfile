@@ -1,0 +1,20 @@
+# Production edge: wildcard TLS for previews via Cloudflare DNS challenge.
+# Requires a Caddy build with the cloudflare DNS module and CF_API_TOKEN set.
+{
+	email {$ACME_EMAIL}
+}
+
+app.example.dev {
+	reverse_proxy web:3000
+}
+
+api.example.dev {
+	reverse_proxy api:4000
+}
+
+*.preview.example.dev {
+	tls {
+		dns cloudflare {env.CF_API_TOKEN}
+	}
+	reverse_proxy preview-gateway:8080
+}
